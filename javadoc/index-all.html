@@ -67,6 +67,10 @@ loadScripts(document, 'script');</script>
 <dd>
 <div class="block">Creates a course with its enrollment and capacity values.</div>
 </dd>
+<dt><a href="edu/odu/cs/cs350/Main.html#cutoffDate(java.lang.String%5B%5D)" class="member-name-link">cutoffDate(String[])</a> - Static method in class edu.odu.cs.cs350.<a href="edu/odu/cs/cs350/Main.html" title="class in edu.odu.cs.cs350">Main</a></dt>
+<dd>
+<div class="block">Reads the optional "--cutoff YYYY-MM-DD" that may follow --summary.</div>
+</dd>
 </dl>
 <h2 class="title" id="I:D">D</h2>
 <dl class="index">
@@ -97,6 +101,10 @@ loadScripts(document, 'script');</script>
 <dt><a href="edu/odu/cs/cs350/SummaryProjection.html#forSemester(java.nio.file.Path)" class="member-name-link">forSemester(Path)</a> - Static method in class edu.odu.cs.cs350.<a href="edu/odu/cs/cs350/SummaryProjection.html" title="class in edu.odu.cs.cs350">SummaryProjection</a></dt>
 <dd>
 <div class="block">Selects the latest dated snapshot and calculates its position in registration.</div>
+</dd>
+<dt><a href="edu/odu/cs/cs350/SummaryProjection.html#forSemester(java.nio.file.Path,java.time.LocalDate)" class="member-name-link">forSemester(Path, LocalDate)</a> - Static method in class edu.odu.cs.cs350.<a href="edu/odu/cs/cs350/SummaryProjection.html" title="class in edu.odu.cs.cs350">SummaryProjection</a></dt>
+<dd>
+<div class="block">Builds the report for a semester, ignoring snapshots dated after the cutoff.</div>
 </dd>
 </dl>
 <h2 class="title" id="I:G">G</h2>
