@@ -2,14 +2,16 @@
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.nio.file.Files;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 /**
  * Entry point for the Enrollment Projection program.
  **/
-<span class="nc" id="L11">public class Main {</span>
-<span class="fc" id="L12">    private static final Logger LOGGER = LogManager.getLogger(Main.class);</span>
+public class Main {
+    private Main() { }
+<span class="fc" id="L14">    private static final Logger LOGGER = LogManager.getLogger(Main.class);</span>
 
     /**
      * Run the program.
@@ -18,36 +20,41 @@ import org.apache.logging.log4j.Logger;
      **/
     public static void main(String[] args) throws IOException {
         try {
-<span class="fc" id="L21">            run(args);</span>
-<span class="fc" id="L22">        } catch (IOException | IllegalArgumentException exception) {</span>
-<span class="fc" id="L23">            LOGGER.error(&quot;Unable to generate enrollment report: {}&quot;, exception.getMessage(), exception);</span>
-<span class="fc" id="L24">            throw exception;</span>
-<span class="fc" id="L25">        }</span>
-<span class="fc" id="L26">    }</span>
+<span class="fc" id="L23">            run(args);</span>
+<span class="fc" id="L24">        } catch (IOException | IllegalArgumentException exception) {</span>
+<span class="fc" id="L25">            LOGGER.error(&quot;Unable to generate enrollment report: {}&quot;, exception.getMessage(), exception);</span>
+<span class="fc" id="L26">            throw exception;</span>
+<span class="fc" id="L27">        }</span>
+<span class="fc" id="L28">    }</span>
 
     private static void run(String[] args) throws IOException {
-<span class="fc bfc" id="L29" title="All 2 branches covered.">        if (args.length != 0) {</span>
-<span class="fc bfc" id="L30" title="All 4 branches covered.">            if (args.length != 3 &amp;&amp; args[0].equals(&quot;--details&quot;)) {</span>
-<span class="fc" id="L31">                throw new IllegalArgumentException(&quot;Usage: --details SNAPSHOT.csv OUTPUT.xlsx&quot;);</span>
+<span class="fc bfc" id="L31" title="All 2 branches covered.">        if (args.length != 0) {</span>
+<span class="fc bfc" id="L32" title="All 4 branches covered.">            if (args.length != 3 &amp;&amp; args[0].equals(&quot;--details&quot;)) {</span>
+<span class="fc" id="L33">                throw new IllegalArgumentException(&quot;Usage: --details SNAPSHOT.csv OUTPUT.xlsx&quot;);</span>
             }
-<span class="pc bpc" id="L33" title="1 of 4 branches missed.">            else if(args.length &lt; 2 &amp;&amp; args[0].equals(&quot;--summary&quot;)) {</span>
-<span class="fc" id="L34">                throw new IllegalArgumentException(&quot;Usage: --summary [PAST_DIR...] DIRECTORY.csv&quot;);</span>
+<span class="pc bpc" id="L35" title="1 of 4 branches missed.">            else if(args.length &lt; 2 &amp;&amp; args[0].equals(&quot;--summary&quot;)) {</span>
+<span class="fc" id="L36">                throw new IllegalArgumentException(&quot;Usage: --summary [PAST_DIR...] DIRECTORY.csv&quot;);</span>
             }
-<span class="fc bfc" id="L36" title="All 2 branches covered.">            else if(args[0].equals(&quot;--details&quot;)) {</span>
-<span class="fc" id="L37">                DetailedProjectionReport.writeSnapshot(Path.of(args[1]), Path.of(args[2]));</span>
-<span class="fc" id="L38">                System.out.println(&quot;Detailed report saved to &quot; + args[2]);</span>
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            else if(args[0].equals(&quot;--details&quot;)) {</span>
+<span class="fc" id="L39">                DetailedProjectionReport.writeSnapshot(Path.of(args[1]), Path.of(args[2]));</span>
+<span class="fc" id="L40">                System.out.println(&quot;Detailed report saved to &quot; + args[2]);</span>
             }
-<span class="pc bpc" id="L40" title="1 of 2 branches missed.">            else if(args[0].equals(&quot;--summary&quot;)) {</span>
+<span class="pc bpc" id="L42" title="1 of 2 branches missed.">            else if(args[0].equals(&quot;--summary&quot;)) {</span>
                 // Handle summary case (last arg is current semester, preceding args are past semesters)
-<span class="fc" id="L42">                Path csvFilePath = Path.of(args[args.length - 1]);</span>
-<span class="fc" id="L43">                SummaryProjection summaryProjection = new SummaryProjection(csvFilePath);</span>
+<span class="fc" id="L44">                Path csvFilePath = Path.of(args[args.length - 1]);</span>
+<span class="pc bpc" id="L45" title="1 of 4 branches missed.">                if (Files.isDirectory(csvFilePath) &amp;&amp; args.length &gt; 2) {</span>
+<span class="nc" id="L46">                    throw new IllegalArgumentException(&quot;Historical directory projections are not yet implemented; use --summary CURRENT_DIR for the snapshot summary&quot;);</span>
+                }
+<span class="fc bfc" id="L48" title="All 2 branches covered.">                SummaryProjection summaryProjection = Files.isDirectory(csvFilePath)</span>
+<span class="fc" id="L49">                    ? SummaryProjection.forSemester(csvFilePath)</span>
+<span class="fc" id="L50">                    : new SummaryProjection(csvFilePath);</span>
 
-<span class="fc" id="L45">                System.out.println(summaryProjection.toString());</span>
-<span class="fc" id="L46">            }</span>
+<span class="fc" id="L52">                System.out.println(summaryProjection.toString());</span>
+<span class="fc" id="L53">            }</span>
         }else{
-<span class="fc" id="L48">            System.out.println(&quot;Usage: --details SNAPSHOT.csv OUTPUT.xlsx or --summary DIRECTORY.csv&quot;);</span>
+<span class="fc" id="L55">            System.out.println(&quot;Usage: --details SNAPSHOT.csv OUTPUT.xlsx or --summary DIRECTORY.csv&quot;);</span>
         }
 
-<span class="fc" id="L51">    }</span>
+<span class="fc" id="L58">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

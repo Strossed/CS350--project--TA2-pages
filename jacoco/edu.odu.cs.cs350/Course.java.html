@@ -11,35 +11,55 @@ public class Course {
 
     /**
      * Creates a course with its enrollment and capacity values.
+     * @param name subject and course number
+     * @param currentEnrollment enrollment in the latest snapshot
+     * @param projectedEnrollment estimated enrollment at the add deadline
+     * @param capacity total enrollment capacity
      */
-<span class="fc" id="L15">    public Course(String name, int currentEnrollment, int projectedEnrollment, int capacity) {</span>
-<span class="fc" id="L16">        this.name = name;</span>
-<span class="fc" id="L17">        this.currentEnrollment = currentEnrollment;</span>
-<span class="fc" id="L18">        this.projectedEnrollment = projectedEnrollment;</span>
-<span class="fc" id="L19">        this.capacity = capacity;</span>
-<span class="fc" id="L20">    }</span>
+<span class="fc" id="L19">    public Course(String name, int currentEnrollment, int projectedEnrollment, int capacity) {</span>
+<span class="fc" id="L20">        this.name = name;</span>
+<span class="fc" id="L21">        this.currentEnrollment = currentEnrollment;</span>
+<span class="fc" id="L22">        this.projectedEnrollment = projectedEnrollment;</span>
+<span class="fc" id="L23">        this.capacity = capacity;</span>
+<span class="fc" id="L24">    }</span>
 
+    /**
+     * Returns the subject and course number.
+     * @return subject and course number
+     */
     public String getName() {
-<span class="fc" id="L23">        return name;</span>
+<span class="fc" id="L31">        return name;</span>
     }
 
+    /**
+     * Returns the enrollment in the latest snapshot.
+     * @return enrollment in the latest snapshot
+     */
     public int getCurrentEnrollment() {
-<span class="fc" id="L27">        return currentEnrollment;</span>
+<span class="fc" id="L39">        return currentEnrollment;</span>
     }
 
+    /**
+     * Returns the estimated enrollment at the add deadline.
+     * @return estimated enrollment at the add deadline
+     */
     public int getProjectedEnrollment() {
-<span class="fc" id="L31">        return projectedEnrollment;</span>
+<span class="fc" id="L47">        return projectedEnrollment;</span>
     }
 
+    /**
+     * Returns the total enrollment capacity.
+     * @return total enrollment capacity
+     */
     public int getCapacity() {
-<span class="fc" id="L35">        return capacity;</span>
+<span class="fc" id="L55">        return capacity;</span>
     }
       /**
      * Determine whether the projected enrollment exceeds the total cap.
      * @return true if projected enrollment is greater than capacity
      **/
     public boolean exceedsCap() {
-<span class="fc bfc" id="L42" title="All 2 branches covered.">        return projectedEnrollment &gt; capacity;</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">        return projectedEnrollment &gt; capacity;</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
