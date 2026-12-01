@@ -243,8 +243,12 @@ loadScripts(document, 'script');</script>
 <div class="block">Imports and aggregates a dated course snapshot.
 
  The CSV must contain SUBJ, CRSE, XLST CAP, and
- ENR columns. Each row is an offering; enrollment and capacity are
- summed by subject and course number. A single snapshot has no projection
+ ENR columns. LINK codes ending in 2 or 3 are excluded. Nonempty
+ XLST GROUP values identify a shared offering within a course; its
+ OVERALL ENR and OVERALL CAP are counted once. Empty groups are separate
+ offerings; empty overall values there fall back to section values.
+ Minimal CSVs without offering metadata treat each row as one offering.
+ A single snapshot has no projection
  information, so projected enrollment is initialized to current enrollment.</div>
 <dl class="notes">
 <dt>Parameters:</dt>
