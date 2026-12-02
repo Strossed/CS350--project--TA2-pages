@@ -48,7 +48,7 @@ loadScripts(document, 'script');</script>
 <div class="header">
 <h1>Index</h1>
 </div>
-<a href="#I:C">C</a>&nbsp;<a href="#I:D">D</a>&nbsp;<a href="#I:E">E</a>&nbsp;<a href="#I:F">F</a>&nbsp;<a href="#I:G">G</a>&nbsp;<a href="#I:L">L</a>&nbsp;<a href="#I:M">M</a>&nbsp;<a href="#I:S">S</a>&nbsp;<a href="#I:T">T</a>&nbsp;<a href="#I:W">W</a>&nbsp;<br><a href="allclasses-index.html">All&nbsp;Classes&nbsp;and&nbsp;Interfaces</a><span class="vertical-separator">|</span><a href="allpackages-index.html">All&nbsp;Packages</a>
+<a href="#I:C">C</a>&nbsp;<a href="#I:D">D</a>&nbsp;<a href="#I:E">E</a>&nbsp;<a href="#I:F">F</a>&nbsp;<a href="#I:G">G</a>&nbsp;<a href="#I:L">L</a>&nbsp;<a href="#I:M">M</a>&nbsp;<a href="#I:P">P</a>&nbsp;<a href="#I:S">S</a>&nbsp;<a href="#I:T">T</a>&nbsp;<a href="#I:W">W</a>&nbsp;<br><a href="allclasses-index.html">All&nbsp;Classes&nbsp;and&nbsp;Interfaces</a><span class="vertical-separator">|</span><a href="allpackages-index.html">All&nbsp;Packages</a>
 <h2 class="title" id="I:C">C</h2>
 <dl class="index">
 <dt><a href="edu/odu/cs/cs350/SummaryProjection.html#calculatePercentageElapsed()" class="member-name-link">calculatePercentageElapsed()</a> - Method in class edu.odu.cs.cs350.<a href="edu/odu/cs/cs350/SummaryProjection.html" title="class in edu.odu.cs.cs350">SummaryProjection</a></dt>
@@ -83,6 +83,10 @@ loadScripts(document, 'script');</script>
 <dl class="index">
 <dt><a href="edu/odu/cs/cs350/package-summary.html">edu.odu.cs.cs350</a> - package edu.odu.cs.cs350</dt>
 <dd>&nbsp;</dd>
+<dt><a href="edu/odu/cs/cs350/EnrollmentProjector.html" class="type-name-link" title="class in edu.odu.cs.cs350">EnrollmentProjector</a> - Class in <a href="edu/odu/cs/cs350/package-summary.html">edu.odu.cs.cs350</a></dt>
+<dd>
+<div class="block">Projects deadline enrollment from a historical registration curve.</div>
+</dd>
 <dt><a href="edu/odu/cs/cs350/Course.html#exceedsCap()" class="member-name-link">exceedsCap()</a> - Method in class edu.odu.cs.cs350.<a href="edu/odu/cs/cs350/Course.html" title="class in edu.odu.cs.cs350">Course</a></dt>
 <dd>
 <div class="block">Determine whether the projected enrollment exceeds the total cap.</div>
@@ -105,6 +109,10 @@ loadScripts(document, 'script');</script>
 <dt><a href="edu/odu/cs/cs350/SummaryProjection.html#forSemester(java.nio.file.Path,java.time.LocalDate)" class="member-name-link">forSemester(Path, LocalDate)</a> - Static method in class edu.odu.cs.cs350.<a href="edu/odu/cs/cs350/SummaryProjection.html" title="class in edu.odu.cs.cs350">SummaryProjection</a></dt>
 <dd>
 <div class="block">Builds the report for a semester, ignoring snapshots dated after the cutoff.</div>
+</dd>
+<dt><a href="edu/odu/cs/cs350/SummaryProjection.html#forSemesters(java.util.List,java.nio.file.Path,java.time.LocalDate)" class="member-name-link">forSemesters(List&lt;Path&gt;, Path, LocalDate)</a> - Static method in class edu.odu.cs.cs350.<a href="edu/odu/cs/cs350/SummaryProjection.html" title="class in edu.odu.cs.cs350">SummaryProjection</a></dt>
+<dd>
+<div class="block">Builds a summary using the most recent supplied historical semester.</div>
 </dd>
 </dl>
 <h2 class="title" id="I:G">G</h2>
@@ -148,6 +156,13 @@ loadScripts(document, 'script');</script>
 <div class="block">Entry point for the Enrollment Projection program.</div>
 </dd>
 </dl>
+<h2 class="title" id="I:P">P</h2>
+<dl class="index">
+<dt><a href="edu/odu/cs/cs350/EnrollmentProjector.html#project(int,double,java.util.NavigableMap)" class="member-name-link">project(int, double, NavigableMap&lt;Double, Integer&gt;)</a> - Static method in class edu.odu.cs.cs350.<a href="edu/odu/cs/cs350/EnrollmentProjector.html" title="class in edu.odu.cs.cs350">EnrollmentProjector</a></dt>
+<dd>
+<div class="block">Applies historical remaining growth to current enrollment.</div>
+</dd>
+</dl>
 <h2 class="title" id="I:S">S</h2>
 <dl class="index">
 <dt><a href="edu/odu/cs/cs350/SummaryProjection.html" class="type-name-link" title="class in edu.odu.cs.cs350">SummaryProjection</a> - Class in <a href="edu/odu/cs/cs350/package-summary.html">edu.odu.cs.cs350</a></dt>
@@ -171,7 +186,7 @@ loadScripts(document, 'script');</script>
 <div class="block">Imports one snapshot through the existing course loader and writes its worksheets.</div>
 </dd>
 </dl>
-<a href="#I:C">C</a>&nbsp;<a href="#I:D">D</a>&nbsp;<a href="#I:E">E</a>&nbsp;<a href="#I:F">F</a>&nbsp;<a href="#I:G">G</a>&nbsp;<a href="#I:L">L</a>&nbsp;<a href="#I:M">M</a>&nbsp;<a href="#I:S">S</a>&nbsp;<a href="#I:T">T</a>&nbsp;<a href="#I:W">W</a>&nbsp;<br><a href="allclasses-index.html">All&nbsp;Classes&nbsp;and&nbsp;Interfaces</a><span class="vertical-separator">|</span><a href="allpackages-index.html">All&nbsp;Packages</a></main>
+<a href="#I:C">C</a>&nbsp;<a href="#I:D">D</a>&nbsp;<a href="#I:E">E</a>&nbsp;<a href="#I:F">F</a>&nbsp;<a href="#I:G">G</a>&nbsp;<a href="#I:L">L</a>&nbsp;<a href="#I:M">M</a>&nbsp;<a href="#I:P">P</a>&nbsp;<a href="#I:S">S</a>&nbsp;<a href="#I:T">T</a>&nbsp;<a href="#I:W">W</a>&nbsp;<br><a href="allclasses-index.html">All&nbsp;Classes&nbsp;and&nbsp;Interfaces</a><span class="vertical-separator">|</span><a href="allpackages-index.html">All&nbsp;Packages</a></main>
 </div>
 </div>
 </body>

@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -37,29 +38,31 @@ import java.util.TreeSet;
  * Course snapshots are stored as dated CSV files within a semester directory.
  */
 public class SummaryProjection {
-<span class="fc" id="L40">    private static final Logger LOGGER = LogManager.getLogger(SummaryProjection.class);</span>
+<span class="fc" id="L41">    private static final Logger LOGGER = LogManager.getLogger(SummaryProjection.class);</span>
     private double elapsedPercentage;
+    private boolean hasHistoricalProjection;
+<span class="fc" id="L44">    private Map&lt;String, Integer&gt; forecasts = Map.of();</span>
 	String percentageElapsed;
-<span class="fc" id="L43">	String HEADER = &quot;|Course    | Enrollment	| Projected	| OVERALL CAP|&quot;;</span>
+<span class="fc" id="L46">	String HEADER = &quot;|Course    | Enrollment	| Projected	| OVERALL CAP|&quot;;</span>
 	Path csvFilePath;
 
     ArrayList &lt;String&gt; contents;
-<span class="fc" id="L47">	SummaryProjection(Path csvFilePath){</span>
-<span class="fc" id="L48">		contents = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L49">        this.csvFilePath = csvFilePath;</span>
-<span class="fc" id="L50">	}</span>
+<span class="fc" id="L50">	SummaryProjection(Path csvFilePath){</span>
+<span class="fc" id="L51">		contents = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L52">        this.csvFilePath = csvFilePath;</span>
+<span class="fc" id="L53">	}</span>
 
     /** Formats the elapsed registration period; standalone CSV inputs use zero. */
 	public void calculatePercentageElapsed(){
-<span class="fc" id="L54">        percentageElapsed = String.format(Locale.ROOT, &quot;%.0f%%&quot;, elapsedPercentage);</span>
-<span class="fc" id="L55">	}</span>
+<span class="fc" id="L57">        percentageElapsed = String.format(Locale.ROOT, &quot;%.0f%%&quot;, elapsedPercentage);</span>
+<span class="fc" id="L58">	}</span>
 
     /**
      * Returns the formatted elapsed enrollment period.
      * @return formatted elapsed percentage, or null before generating a report
      */
 	public String getPercentageElapsed() {
-<span class="fc" id="L62">		return percentageElapsed;</span>
+<span class="fc" id="L65">		return percentageElapsed;</span>
 	}
 
     /**
@@ -73,7 +76,7 @@ public class SummaryProjection {
      * @throws IOException if dates are invalid or fewer than two snapshots are usable
      */
     public static SummaryProjection forSemester(Path directory) throws IOException {
-<span class="fc" id="L76">        return forSemester(directory, LocalDate.MAX);</span>
+<span class="fc" id="L79">        return forSemester(directory, LocalDate.MAX);</span>
     }
 
     /**
@@ -85,57 +88,131 @@ public class SummaryProjection {
      * @throws IOException if dates are invalid or fewer than two snapshots are usable
      */
     public static SummaryProjection forSemester(Path directory, LocalDate cutoff) throws IOException {
-<span class="fc" id="L88">        Path datesFile = directory.resolve(&quot;dates.txt&quot;);</span>
-<span class="fc bfc" id="L89" title="All 2 branches covered.">        if (!Files.isRegularFile(datesFile)) {</span>
-<span class="fc" id="L90">            throw new IOException(&quot;Missing dates.txt in semester &quot; + directory.getFileName());</span>
+<span class="fc" id="L91">        Path datesFile = directory.resolve(&quot;dates.txt&quot;);</span>
+<span class="fc bfc" id="L92" title="All 2 branches covered.">        if (!Files.isRegularFile(datesFile)) {</span>
+<span class="fc" id="L93">            throw new IOException(&quot;Missing dates.txt in semester &quot; + directory.getFileName());</span>
         }
-<span class="fc" id="L92">        List&lt;String&gt; dates = Files.readAllLines(datesFile).stream()</span>
-<span class="pc bpc" id="L93" title="1 of 2 branches missed.">            .map(String::trim).filter(line -&gt; !line.isEmpty()).toList();</span>
+<span class="fc" id="L95">        List&lt;String&gt; dates = Files.readAllLines(datesFile).stream()</span>
+<span class="pc bpc" id="L96" title="1 of 2 branches missed.">            .map(String::trim).filter(line -&gt; !line.isEmpty()).toList();</span>
         try {
-<span class="pc bpc" id="L95" title="1 of 2 branches missed.">            if (dates.size() != 2) {</span>
-<span class="nc" id="L96">                throw new IOException(&quot;Expected two dates in &quot; + datesFile);</span>
+<span class="pc bpc" id="L98" title="1 of 2 branches missed.">            if (dates.size() != 2) {</span>
+<span class="nc" id="L99">                throw new IOException(&quot;Expected two dates in &quot; + datesFile);</span>
             }
-<span class="fc" id="L98">            LocalDate start = LocalDate.parse(dates.get(0));</span>
-<span class="fc" id="L99">            LocalDate deadline = LocalDate.parse(dates.get(1));</span>
-<span class="fc" id="L100">            long period = ChronoUnit.DAYS.between(start, deadline);</span>
-<span class="fc bfc" id="L101" title="All 2 branches covered.">            if (period &lt;= 0) {</span>
-<span class="fc" id="L102">                throw new IOException(&quot;Add deadline must follow preregistration in &quot; + datesFile);</span>
+<span class="fc" id="L101">            LocalDate start = LocalDate.parse(dates.get(0));</span>
+<span class="fc" id="L102">            LocalDate deadline = LocalDate.parse(dates.get(1));</span>
+<span class="fc" id="L103">            long period = ChronoUnit.DAYS.between(start, deadline);</span>
+<span class="fc bfc" id="L104" title="All 2 branches covered.">            if (period &lt;= 0) {</span>
+<span class="fc" id="L105">                throw new IOException(&quot;Add deadline must follow preregistration in &quot; + datesFile);</span>
             }
-<span class="fc" id="L104">            Map&lt;LocalDate, Path&gt; snapshots = new TreeMap&lt;&gt;();</span>
-<span class="fc" id="L105">            try (var files = Files.list(directory)) {</span>
-<span class="fc bfc" id="L106" title="All 2 branches covered.">                for (Path file : files.filter(Files::isRegularFile).toList()) {</span>
-<span class="fc" id="L107">                    String name = file.getFileName().toString();</span>
-<span class="fc bfc" id="L108" title="All 2 branches covered.">                    if (!name.matches(&quot;\\d{4}-\\d{2}-\\d{2}\\.csv&quot;)) {</span>
-<span class="fc" id="L109">                        continue;</span>
+<span class="fc" id="L107">            Map&lt;LocalDate, Path&gt; snapshots = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L108">            try (var files = Files.list(directory)) {</span>
+<span class="fc bfc" id="L109" title="All 2 branches covered.">                for (Path file : files.filter(Files::isRegularFile).toList()) {</span>
+<span class="fc" id="L110">                    String name = file.getFileName().toString();</span>
+<span class="fc bfc" id="L111" title="All 2 branches covered.">                    if (!name.matches(&quot;\\d{4}-\\d{2}-\\d{2}\\.csv&quot;)) {</span>
+<span class="fc" id="L112">                        continue;</span>
                     }
                     try {
-<span class="fc" id="L112">                        LocalDate date = LocalDate.parse(name.substring(0, 10));</span>
-<span class="fc bfc" id="L113" title="All 4 branches covered.">                        if (!date.isBefore(start) &amp;&amp; !date.isAfter(cutoff)) {</span>
-<span class="fc" id="L114">                            snapshots.put(date, file);</span>
+<span class="fc" id="L115">                        LocalDate date = LocalDate.parse(name.substring(0, 10));</span>
+<span class="fc bfc" id="L116" title="All 4 branches covered.">                        if (!date.isBefore(start) &amp;&amp; !date.isAfter(cutoff)) {</span>
+<span class="fc" id="L117">                            snapshots.put(date, file);</span>
                         }
-<span class="nc" id="L116">                    } catch (DateTimeParseException ignored) {</span>
+<span class="nc" id="L119">                    } catch (DateTimeParseException ignored) {</span>
                         // A filename with an impossible date is not a snapshot.
-<span class="fc" id="L118">                    }</span>
-<span class="fc" id="L119">                }</span>
+<span class="fc" id="L121">                    }</span>
+<span class="fc" id="L122">                }</span>
             }
-<span class="fc bfc" id="L121" title="All 2 branches covered.">            if (snapshots.size() &lt; 2) {</span>
-<span class="fc" id="L122">                throw new IOException(&quot;Insufficient snapshots in semester &quot; + directory.getFileName());</span>
+<span class="fc bfc" id="L124" title="All 2 branches covered.">            if (snapshots.size() &lt; 2) {</span>
+<span class="fc" id="L125">                throw new IOException(&quot;Insufficient snapshots in semester &quot; + directory.getFileName());</span>
             }
-<span class="fc" id="L124">            LocalDate latest = snapshots.keySet().stream().max(LocalDate::compareTo).orElseThrow();</span>
-<span class="fc" id="L125">            SummaryProjection report = new SummaryProjection(snapshots.get(latest));</span>
-<span class="fc" id="L126">            report.elapsedPercentage = 100.0 * ChronoUnit.DAYS.between(start, latest) / period;</span>
-<span class="fc" id="L127">            return report;</span>
-<span class="nc" id="L128">        } catch (DateTimeParseException exception) {</span>
-<span class="nc" id="L129">            throw new IOException(&quot;Invalid registration date in &quot; + datesFile, exception);</span>
+<span class="fc" id="L127">            LocalDate latest = snapshots.keySet().stream().max(LocalDate::compareTo).orElseThrow();</span>
+<span class="fc" id="L128">            SummaryProjection report = new SummaryProjection(snapshots.get(latest));</span>
+<span class="fc" id="L129">            report.elapsedPercentage = 100.0 * ChronoUnit.DAYS.between(start, latest) / period;</span>
+<span class="fc" id="L130">            return report;</span>
+<span class="nc" id="L131">        } catch (DateTimeParseException exception) {</span>
+<span class="nc" id="L132">            throw new IOException(&quot;Invalid registration date in &quot; + datesFile, exception);</span>
         }
     }
+    /**
+     * Builds a summary using the most recent supplied historical semester.
+     * Semester recency is determined by preregistration date, not argument order.
+     * The cutoff applies only to current snapshots. Historical interpolation and
+     * the growth ratio follow the earlier team implementation in 98a3a8c.
+     * Courses with zero/missing historical enrollment display N/A and log an error.
+     * @param historicalDirectories one or more historical semester directories
+     * @param currentDirectory current semester directory
+     * @param cutoff latest current snapshot date to include
+     * @return report with deadline estimates and projected capacity markers
+     * @throws IOException if any semester directory or snapshot cannot be read
+     */
+    public static SummaryProjection forSemesters(List&lt;Path&gt; historicalDirectories,
+            Path currentDirectory, LocalDate cutoff) throws IOException {
+<span class="pc bpc" id="L149" title="1 of 2 branches missed.">        if (historicalDirectories.isEmpty()) {</span>
+<span class="nc" id="L150">            throw new IllegalArgumentException(&quot;Supply at least one historical semester&quot;);</span>
+        }
+<span class="fc" id="L152">        SummaryProjection report = forSemester(currentDirectory, cutoff);</span>
+<span class="fc" id="L153">        List&lt;LocalDate&gt; currentDates = registrationDates(currentDirectory);</span>
+<span class="fc" id="L154">        Path latest = null;</span>
+<span class="fc" id="L155">        LocalDate latestStart = LocalDate.MIN;</span>
+<span class="fc bfc" id="L156" title="All 2 branches covered.">        for (Path directory : historicalDirectories) {</span>
+<span class="fc" id="L157">            forSemester(directory); // Validate dates and require two usable snapshots.</span>
+<span class="fc" id="L158">            LocalDate start = registrationDates(directory).get(0);</span>
+<span class="pc bpc" id="L159" title="1 of 2 branches missed.">            if (!start.isBefore(currentDates.get(0))) {</span>
+<span class="nc" id="L160">                throw new IOException(&quot;Historical semester must precede current semester: &quot; + directory);</span>
+            }
+<span class="fc bfc" id="L162" title="All 2 branches covered.">            if (start.isAfter(latestStart)) {</span>
+<span class="fc" id="L163">                latest = directory;</span>
+<span class="fc" id="L164">                latestStart = start;</span>
+            }
+<span class="fc" id="L166">        }</span>
+<span class="fc" id="L167">        List&lt;LocalDate&gt; historyDates = registrationDates(latest);</span>
+<span class="fc" id="L168">        long historyDays = ChronoUnit.DAYS.between(historyDates.get(0), historyDates.get(1));</span>
+<span class="fc" id="L169">        List&lt;Course&gt; current = loadCourses(report.csvFilePath);</span>
+<span class="fc" id="L170">        Map&lt;String, NavigableMap&lt;Double, Integer&gt;&gt; curves = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L171" title="All 2 branches covered.">        for (Course course : current) { curves.put(course.getName(), new TreeMap&lt;&gt;()); }</span>
+<span class="fc" id="L172">        try (var files = Files.list(latest)) {</span>
+<span class="fc bfc" id="L173" title="All 2 branches covered.">            for (Path file : files.filter(Files::isRegularFile).toList()) {</span>
+<span class="fc" id="L174">                String name = file.getFileName().toString();</span>
+<span class="fc bfc" id="L175" title="All 2 branches covered.">                if (!name.matches(&quot;\\d{4}-\\d{2}-\\d{2}\\.csv&quot;)) { continue; }</span>
+                LocalDate date;
+<span class="fc" id="L177">                try { date = LocalDate.parse(name.substring(0, 10)); }</span>
+<span class="pc" id="L178">                catch (DateTimeParseException ignored) { continue; }</span>
+<span class="pc bpc" id="L179" title="1 of 2 branches missed.">                if (date.isBefore(historyDates.get(0))) { continue; }</span>
+<span class="fc" id="L180">                double progress = (double) ChronoUnit.DAYS.between(historyDates.get(0), date) / historyDays;</span>
+<span class="fc" id="L181">                Map&lt;String, Integer&gt; counts = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L182" title="All 2 branches covered.">                for (Course course : loadCourses(file)) {</span>
+<span class="fc" id="L183">                    counts.put(course.getName(), course.getCurrentEnrollment());</span>
+<span class="fc" id="L184">                }</span>
+<span class="fc bfc" id="L185" title="All 2 branches covered.">                for (var entry : curves.entrySet()) {</span>
+<span class="fc" id="L186">                    entry.getValue().put(progress, counts.getOrDefault(entry.getKey(), 0));</span>
+<span class="fc" id="L187">                }</span>
+<span class="fc" id="L188">            }</span>
+        }
+<span class="fc" id="L190">        Map&lt;String, Integer&gt; estimates = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L191" title="All 2 branches covered.">        for (Course course : current) {</span>
+            try {
+<span class="fc" id="L193">                estimates.put(course.getName(), EnrollmentProjector.project(course.getCurrentEnrollment(),</span>
+<span class="fc" id="L194">                    report.elapsedPercentage / 100.0, curves.get(course.getName())));</span>
+<span class="fc" id="L195">            } catch (IllegalArgumentException exception) {</span>
+<span class="fc" id="L196">                LOGGER.error(&quot;Cannot project {} using {}: {}&quot;, course.getName(), latest, exception.getMessage());</span>
+<span class="fc" id="L197">            }</span>
+<span class="fc" id="L198">        }</span>
+<span class="fc" id="L199">        report.forecasts = Map.copyOf(estimates);</span>
+<span class="fc" id="L200">        report.hasHistoricalProjection = true;</span>
+<span class="fc" id="L201">        return report;</span>
+    }
+
+    private static List&lt;LocalDate&gt; registrationDates(Path directory) throws IOException {
+<span class="fc" id="L205">        return Files.readAllLines(directory.resolve(&quot;dates.txt&quot;)).stream()</span>
+<span class="pc bpc" id="L206" title="1 of 2 branches missed.">            .map(String::trim).filter(line -&gt; !line.isEmpty()).map(LocalDate::parse).toList();</span>
+    }
+
         /**
      * Get the report marker showing whether a course is projected to exceed its cap.
      * @param course the course to check
      * @return &quot;*&quot; if projected enrollment exceeds the total cap, otherwise &quot; &quot;
      **/
     public static String capIndicator(Course course) {
-<span class="fc bfc" id="L138" title="All 2 branches covered.">        return course.exceedsCap() ? &quot;*&quot; : &quot; &quot;;</span>
+<span class="fc bfc" id="L215" title="All 2 branches covered.">        return course.exceedsCap() ? &quot;*&quot; : &quot; &quot;;</span>
     }
 
     /** Width of the Enrollment column, matching HEADER. */
@@ -153,32 +230,36 @@ public class SummaryProjection {
      * @return the total cap, right-aligned to the column width
      */
     public static String formatCapColumn(Course course) {
-<span class="fc" id="L156">        return String.format(&quot;%&quot; + CAP_WIDTH + &quot;d&quot;, course.getCapacity());</span>
+<span class="fc" id="L233">        return String.format(&quot;%&quot; + CAP_WIDTH + &quot;d&quot;, course.getCapacity());</span>
     }
 
 	@Override
 	public String toString() {
-<span class="fc" id="L161">        StringBuilder sb = new StringBuilder();</span>
-<span class="fc" id="L162">        calculatePercentageElapsed();</span>
-<span class="fc" id="L163">        sb.append(percentageElapsed).append(&quot;\n&quot;).append(HEADER).append(&quot;\n&quot;);</span>
-<span class="fc" id="L164">  List&lt;Course&gt; courses = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L238">        StringBuilder sb = new StringBuilder();</span>
+<span class="fc" id="L239">        calculatePercentageElapsed();</span>
+<span class="fc" id="L240">        sb.append(percentageElapsed).append(&quot;\n&quot;).append(HEADER).append(&quot;\n&quot;);</span>
+<span class="fc" id="L241">  List&lt;Course&gt; courses = new ArrayList&lt;&gt;();</span>
         try {
-<span class="fc" id="L166">            courses = loadCourses(csvFilePath);</span>
-<span class="fc" id="L167">        } catch (IOException e) {</span>
-<span class="fc" id="L168">            LOGGER.error(&quot;Cannot read course snapshot {}&quot;, csvFilePath, e);</span>
-<span class="fc" id="L169">        }</span>
+<span class="fc" id="L243">            courses = loadCourses(csvFilePath);</span>
+<span class="fc" id="L244">        } catch (IOException e) {</span>
+<span class="fc" id="L245">            LOGGER.error(&quot;Cannot read course snapshot {}&quot;, csvFilePath, e);</span>
+<span class="fc" id="L246">        }</span>
 
-<span class="fc bfc" id="L171" title="All 2 branches covered.">        for (Course course : courses) {</span>
-<span class="fc" id="L172">            String formattedName = String.format(&quot;%-8.8s&quot;, course.getName());</span>
-<span class="fc" id="L173">            sb.append(capIndicator(course))</span>
-<span class="fc" id="L174">              .append(&quot;| &quot;).append(formattedName).append(&quot; |&quot;)</span>
-<span class="fc" id="L175">              .append(String.format(Locale.ROOT, &quot;%&quot; + ENROLLMENT_WIDTH + &quot;d&quot;, course.getCurrentEnrollment())).append(&quot;|&quot;)</span>
-<span class="fc" id="L176">              .append(&quot; &quot;.repeat(PROJECTED_WIDTH)).append(&quot;|&quot;)</span>
-<span class="fc" id="L177">              .append(formatCapColumn(course)).append(&quot;|\n&quot;);</span>
-<span class="fc" id="L178">        }</span>
+<span class="fc bfc" id="L248" title="All 2 branches covered.">        for (Course course : courses) {</span>
+<span class="fc" id="L249">            Integer estimate = forecasts.get(course.getName());</span>
+<span class="fc bfc" id="L250" title="All 2 branches covered.">            Course displayed = estimate == null ? course : new Course(course.getName(),</span>
+<span class="fc" id="L251">                course.getCurrentEnrollment(), estimate, course.getCapacity());</span>
+<span class="fc" id="L252">            String formattedName = String.format(&quot;%-8.8s&quot;, course.getName());</span>
+<span class="fc bfc" id="L253" title="All 4 branches covered.">            String projection = hasHistoricalProjection ? (estimate == null ? &quot;N/A&quot; : estimate.toString()) : &quot;&quot;;</span>
+<span class="fc bfc" id="L254" title="All 4 branches covered.">            sb.append(hasHistoricalProjection &amp;&amp; estimate == null ? &quot; &quot; : capIndicator(displayed))</span>
+<span class="fc" id="L255">              .append(&quot;| &quot;).append(formattedName).append(&quot; |&quot;)</span>
+<span class="fc" id="L256">              .append(String.format(Locale.ROOT, &quot;%&quot; + ENROLLMENT_WIDTH + &quot;d&quot;, course.getCurrentEnrollment())).append(&quot;|&quot;)</span>
+<span class="fc" id="L257">              .append(String.format(Locale.ROOT, &quot;%&quot; + PROJECTED_WIDTH + &quot;s&quot;, projection)).append(&quot;|&quot;)</span>
+<span class="fc" id="L258">              .append(formatCapColumn(course)).append(&quot;|\n&quot;);</span>
+<span class="fc" id="L259">        }</span>
 
 
-<span class="fc" id="L181">		return sb.toString(); //add more later</span>
+<span class="fc" id="L262">		return sb.toString(); //add more later</span>
 	}
 
 	/**
@@ -199,94 +280,94 @@ public class SummaryProjection {
      */
     public static List&lt;Course&gt; loadCourses(Path csvFile) throws IOException {
         Map&lt;String, Integer&gt; headers;
-<span class="fc" id="L202">        Map&lt;String, int[]&gt; totals = new TreeMap&lt;&gt;();</span>
-<span class="fc" id="L203">        Map&lt;OfferingKey, int[]&gt; offerings = new HashMap&lt;&gt;();</span>
+<span class="fc" id="L283">        Map&lt;String, int[]&gt; totals = new TreeMap&lt;&gt;();</span>
+<span class="fc" id="L284">        Map&lt;OfferingKey, int[]&gt; offerings = new HashMap&lt;&gt;();</span>
 
-<span class="fc" id="L205">        try (BufferedReader reader = Files.newBufferedReader(csvFile)) {</span>
-<span class="fc" id="L206">            String headerLine = reader.readLine();</span>
-<span class="pc bpc" id="L207" title="1 of 2 branches missed.">            if (headerLine == null) {</span>
-<span class="nc" id="L208">                throw new IOException(&quot;Course snapshot is empty: &quot; + csvFile);</span>
+<span class="fc" id="L286">        try (BufferedReader reader = Files.newBufferedReader(csvFile)) {</span>
+<span class="fc" id="L287">            String headerLine = reader.readLine();</span>
+<span class="pc bpc" id="L288" title="1 of 2 branches missed.">            if (headerLine == null) {</span>
+<span class="nc" id="L289">                throw new IOException(&quot;Course snapshot is empty: &quot; + csvFile);</span>
             }
-<span class="fc" id="L210">            headers = indexHeaders(parseCsvLine(headerLine));</span>
-<span class="fc" id="L211">            int subjIndex = requiredColumn(headers, &quot;SUBJ&quot;);</span>
-<span class="fc" id="L212">            int crseIndex = requiredColumn(headers, &quot;CRSE&quot;);</span>
-<span class="fc" id="L213">            int capacityIndex = requiredColumn(headers, &quot;XLST CAP&quot;);</span>
-<span class="fc" id="L214">            int enrollmentIndex = requiredColumn(headers, &quot;ENR&quot;);</span>
-<span class="fc" id="L215">            int lineNumber = 1;</span>
+<span class="fc" id="L291">            headers = indexHeaders(parseCsvLine(headerLine));</span>
+<span class="fc" id="L292">            int subjIndex = requiredColumn(headers, &quot;SUBJ&quot;);</span>
+<span class="fc" id="L293">            int crseIndex = requiredColumn(headers, &quot;CRSE&quot;);</span>
+<span class="fc" id="L294">            int capacityIndex = requiredColumn(headers, &quot;XLST CAP&quot;);</span>
+<span class="fc" id="L295">            int enrollmentIndex = requiredColumn(headers, &quot;ENR&quot;);</span>
+<span class="fc" id="L296">            int lineNumber = 1;</span>
             String line;
-<span class="fc bfc" id="L217" title="All 2 branches covered.">            while ((line = reader.readLine()) != null) {</span>
-<span class="fc" id="L218">                lineNumber++;</span>
-<span class="fc bfc" id="L219" title="All 2 branches covered.">                if (line.isBlank()) {</span>
-<span class="fc" id="L220">                    continue;</span>
+<span class="fc bfc" id="L298" title="All 2 branches covered.">            while ((line = reader.readLine()) != null) {</span>
+<span class="fc" id="L299">                lineNumber++;</span>
+<span class="fc bfc" id="L300" title="All 2 branches covered.">                if (line.isBlank()) {</span>
+<span class="fc" id="L301">                    continue;</span>
                 }
 
-<span class="fc" id="L223">                String[] fields = parseCsvLine(line);</span>
-<span class="fc" id="L224">                int lastRequiredIndex = Math.max(</span>
-<span class="fc" id="L225">                    Math.max(subjIndex, crseIndex),</span>
-<span class="fc" id="L226">                    Math.max(capacityIndex, enrollmentIndex));</span>
-<span class="fc bfc" id="L227" title="All 2 branches covered.">                if (fields.length &lt;= lastRequiredIndex) {</span>
-<span class="fc" id="L228">                    continue;</span>
+<span class="fc" id="L304">                String[] fields = parseCsvLine(line);</span>
+<span class="fc" id="L305">                int lastRequiredIndex = Math.max(</span>
+<span class="fc" id="L306">                    Math.max(subjIndex, crseIndex),</span>
+<span class="fc" id="L307">                    Math.max(capacityIndex, enrollmentIndex));</span>
+<span class="fc bfc" id="L308" title="All 2 branches covered.">                if (fields.length &lt;= lastRequiredIndex) {</span>
+<span class="fc" id="L309">                    continue;</span>
                 }
 
-<span class="fc" id="L231">                String subject = fields[subjIndex].trim();</span>
-<span class="fc" id="L232">                String courseNumber = fields[crseIndex].trim();</span>
-<span class="fc bfc" id="L233" title="All 4 branches covered.">                if (subject.isEmpty() || courseNumber.isEmpty()) {</span>
-<span class="fc" id="L234">                    continue;</span>
+<span class="fc" id="L312">                String subject = fields[subjIndex].trim();</span>
+<span class="fc" id="L313">                String courseNumber = fields[crseIndex].trim();</span>
+<span class="fc bfc" id="L314" title="All 4 branches covered.">                if (subject.isEmpty() || courseNumber.isEmpty()) {</span>
+<span class="fc" id="L315">                    continue;</span>
                 }
 
-<span class="fc" id="L237">                String link = optionalField(fields, headers, &quot;LINK&quot;, csvFile, lineNumber);</span>
-<span class="fc bfc" id="L238" title="All 2 branches covered.">                if (!link.isEmpty()) {</span>
-<span class="pc bpc" id="L239" title="1 of 2 branches missed.">                    if (!link.matches(&quot;[A-Z][123]&quot;)) {</span>
-<span class="nc" id="L240">                        throw new IOException(&quot;Invalid LINK in &quot; + csvFile + &quot; at line &quot; + lineNumber);</span>
+<span class="fc" id="L318">                String link = optionalField(fields, headers, &quot;LINK&quot;, csvFile, lineNumber);</span>
+<span class="fc bfc" id="L319" title="All 2 branches covered.">                if (!link.isEmpty()) {</span>
+<span class="pc bpc" id="L320" title="1 of 2 branches missed.">                    if (!link.matches(&quot;[A-Z][123]&quot;)) {</span>
+<span class="nc" id="L321">                        throw new IOException(&quot;Invalid LINK in &quot; + csvFile + &quot; at line &quot; + lineNumber);</span>
                     }
-<span class="fc bfc" id="L242" title="All 2 branches covered.">                    if (!link.endsWith(&quot;1&quot;)) {</span>
-<span class="fc" id="L243">                        continue;</span>
+<span class="fc bfc" id="L323" title="All 2 branches covered.">                    if (!link.endsWith(&quot;1&quot;)) {</span>
+<span class="fc" id="L324">                        continue;</span>
                     }
                 }
 
-<span class="fc" id="L247">                String group = optionalField(fields, headers, &quot;XLST GROUP&quot;, csvFile, lineNumber);</span>
-<span class="fc" id="L248">                String overallCap = optionalField(fields, headers, &quot;OVERALL CAP&quot;, csvFile, lineNumber);</span>
-<span class="fc" id="L249">                String overallEnrollment = optionalField(fields, headers, &quot;OVERALL ENR&quot;, csvFile, lineNumber);</span>
-<span class="pc bpc" id="L250" title="2 of 6 branches missed.">                if (!group.isEmpty() &amp;&amp; (overallCap.isEmpty() || overallEnrollment.isEmpty())) {</span>
-<span class="nc" id="L251">                    throw new IOException(&quot;Missing shared offering totals in &quot; + csvFile + &quot; at line &quot; + lineNumber);</span>
+<span class="fc" id="L328">                String group = optionalField(fields, headers, &quot;XLST GROUP&quot;, csvFile, lineNumber);</span>
+<span class="fc" id="L329">                String overallCap = optionalField(fields, headers, &quot;OVERALL CAP&quot;, csvFile, lineNumber);</span>
+<span class="fc" id="L330">                String overallEnrollment = optionalField(fields, headers, &quot;OVERALL ENR&quot;, csvFile, lineNumber);</span>
+<span class="pc bpc" id="L331" title="2 of 6 branches missed.">                if (!group.isEmpty() &amp;&amp; (overallCap.isEmpty() || overallEnrollment.isEmpty())) {</span>
+<span class="nc" id="L332">                    throw new IOException(&quot;Missing shared offering totals in &quot; + csvFile + &quot; at line &quot; + lineNumber);</span>
                 }
-<span class="fc bfc" id="L253" title="All 2 branches covered.">                int capacity = parseInteger(overallCap.isEmpty() ? fields[capacityIndex] : overallCap, csvFile, lineNumber);</span>
-<span class="fc bfc" id="L254" title="All 2 branches covered.">                int enrollment = parseInteger(overallEnrollment.isEmpty() ? fields[enrollmentIndex] : overallEnrollment, csvFile, lineNumber);</span>
-<span class="fc" id="L255">                String name = subject + courseNumber;</span>
-<span class="fc bfc" id="L256" title="All 2 branches covered.">                OfferingKey key = new OfferingKey(name, group.isEmpty() ? &quot;row:&quot; + lineNumber : &quot;group:&quot; + group);</span>
-<span class="fc" id="L257">                int[] previous = offerings.putIfAbsent(key, new int[]{enrollment, capacity});</span>
-<span class="fc bfc" id="L258" title="All 2 branches covered.">                if (previous != null) {</span>
-<span class="pc bpc" id="L259" title="1 of 4 branches missed.">                    if (previous[0] != enrollment || previous[1] != capacity) {</span>
-<span class="fc" id="L260">                        throw new IOException(&quot;Inconsistent shared offering totals in &quot; + csvFile + &quot; at line &quot; + lineNumber);</span>
+<span class="fc bfc" id="L334" title="All 2 branches covered.">                int capacity = parseInteger(overallCap.isEmpty() ? fields[capacityIndex] : overallCap, csvFile, lineNumber);</span>
+<span class="fc bfc" id="L335" title="All 2 branches covered.">                int enrollment = parseInteger(overallEnrollment.isEmpty() ? fields[enrollmentIndex] : overallEnrollment, csvFile, lineNumber);</span>
+<span class="fc" id="L336">                String name = subject + courseNumber;</span>
+<span class="fc bfc" id="L337" title="All 2 branches covered.">                OfferingKey key = new OfferingKey(name, group.isEmpty() ? &quot;row:&quot; + lineNumber : &quot;group:&quot; + group);</span>
+<span class="fc" id="L338">                int[] previous = offerings.putIfAbsent(key, new int[]{enrollment, capacity});</span>
+<span class="fc bfc" id="L339" title="All 2 branches covered.">                if (previous != null) {</span>
+<span class="pc bpc" id="L340" title="1 of 4 branches missed.">                    if (previous[0] != enrollment || previous[1] != capacity) {</span>
+<span class="fc" id="L341">                        throw new IOException(&quot;Inconsistent shared offering totals in &quot; + csvFile + &quot; at line &quot; + lineNumber);</span>
                     }
                     continue;
                 }
-<span class="fc" id="L264">                int[] courseTotals = totals.computeIfAbsent(name, ignored -&gt; new int[2]);</span>
-<span class="fc" id="L265">                courseTotals[0] = Math.addExact(courseTotals[0], enrollment);</span>
-<span class="fc" id="L266">                courseTotals[1] = Math.addExact(courseTotals[1], capacity);</span>
-<span class="fc" id="L267">            }</span>
+<span class="fc" id="L345">                int[] courseTotals = totals.computeIfAbsent(name, ignored -&gt; new int[2]);</span>
+<span class="fc" id="L346">                courseTotals[0] = Math.addExact(courseTotals[0], enrollment);</span>
+<span class="fc" id="L347">                courseTotals[1] = Math.addExact(courseTotals[1], capacity);</span>
+<span class="fc" id="L348">            }</span>
         }
 
-<span class="fc" id="L270">        List&lt;Course&gt; courses = new ArrayList&lt;&gt;();</span>
-<span class="fc bfc" id="L271" title="All 2 branches covered.">        for (Map.Entry&lt;String, int[]&gt; entry : totals.entrySet()) {</span>
-<span class="fc" id="L272">            int enrollment = entry.getValue()[0];</span>
-<span class="fc" id="L273">            courses.add(new Course(entry.getKey(), enrollment, enrollment, entry.getValue()[1]));</span>
-<span class="fc" id="L274">        }</span>
-<span class="fc" id="L275">        return courses;</span>
+<span class="fc" id="L351">        List&lt;Course&gt; courses = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L352" title="All 2 branches covered.">        for (Map.Entry&lt;String, int[]&gt; entry : totals.entrySet()) {</span>
+<span class="fc" id="L353">            int enrollment = entry.getValue()[0];</span>
+<span class="fc" id="L354">            courses.add(new Course(entry.getKey(), enrollment, enrollment, entry.getValue()[1]));</span>
+<span class="fc" id="L355">        }</span>
+<span class="fc" id="L356">        return courses;</span>
     }
 
-<span class="fc" id="L278">    private record OfferingKey(String course, String offering) { }</span>
+<span class="fc" id="L359">    private record OfferingKey(String course, String offering) { }</span>
 
     private static String optionalField(String[] fields, Map&lt;String, Integer&gt; headers,
             String column, Path csvFile, int lineNumber) throws IOException {
-<span class="fc" id="L282">        Integer index = headers.get(column);</span>
-<span class="fc bfc" id="L283" title="All 2 branches covered.">        if (index == null) {</span>
-<span class="fc" id="L284">            return &quot;&quot;;</span>
+<span class="fc" id="L363">        Integer index = headers.get(column);</span>
+<span class="fc bfc" id="L364" title="All 2 branches covered.">        if (index == null) {</span>
+<span class="fc" id="L365">            return &quot;&quot;;</span>
         }
-<span class="pc bpc" id="L286" title="1 of 2 branches missed.">        if (index &gt;= fields.length) {</span>
-<span class="nc" id="L287">            throw new IOException(&quot;Missing &quot; + column + &quot; in &quot; + csvFile + &quot; at line &quot; + lineNumber);</span>
+<span class="pc bpc" id="L367" title="1 of 2 branches missed.">        if (index &gt;= fields.length) {</span>
+<span class="nc" id="L368">            throw new IOException(&quot;Missing &quot; + column + &quot; in &quot; + csvFile + &quot; at line &quot; + lineNumber);</span>
         }
-<span class="fc" id="L289">        return fields[index].trim();</span>
+<span class="fc" id="L370">        return fields[index].trim();</span>
     }
 
     /**
@@ -302,86 +383,86 @@ public class SummaryProjection {
      * @throws IOException if an I/O error occurs while reading the file.
      */
     public static List&lt;String&gt; extractUniqueCourseNames(Path csvFile) throws IOException {
-<span class="fc" id="L305">        Set&lt;String&gt; uniqueNames = new TreeSet&lt;&gt;();</span>
-<span class="fc" id="L306">        try (BufferedReader br = Files.newBufferedReader(csvFile)) {</span>
-<span class="fc" id="L307">            String headerLine = br.readLine();</span>
-<span class="fc bfc" id="L308" title="All 2 branches covered.">            if (headerLine == null) {</span>
-<span class="fc" id="L309">                return new ArrayList&lt;&gt;(uniqueNames);</span>
+<span class="fc" id="L386">        Set&lt;String&gt; uniqueNames = new TreeSet&lt;&gt;();</span>
+<span class="fc" id="L387">        try (BufferedReader br = Files.newBufferedReader(csvFile)) {</span>
+<span class="fc" id="L388">            String headerLine = br.readLine();</span>
+<span class="fc bfc" id="L389" title="All 2 branches covered.">            if (headerLine == null) {</span>
+<span class="fc" id="L390">                return new ArrayList&lt;&gt;(uniqueNames);</span>
             }
-<span class="fc" id="L311">            Map&lt;String, Integer&gt; headers = indexHeaders(parseCsvLine(headerLine));</span>
-<span class="fc" id="L312">            Integer subjIdx = headers.get(&quot;SUBJ&quot;);</span>
-<span class="fc" id="L313">            Integer crseIdx = headers.get(&quot;CRSE&quot;);</span>
-<span class="pc bpc" id="L314" title="1 of 4 branches missed.">            if (subjIdx == null || crseIdx == null) {</span>
-<span class="fc" id="L315">                return new ArrayList&lt;&gt;(uniqueNames);</span>
+<span class="fc" id="L392">            Map&lt;String, Integer&gt; headers = indexHeaders(parseCsvLine(headerLine));</span>
+<span class="fc" id="L393">            Integer subjIdx = headers.get(&quot;SUBJ&quot;);</span>
+<span class="fc" id="L394">            Integer crseIdx = headers.get(&quot;CRSE&quot;);</span>
+<span class="pc bpc" id="L395" title="1 of 4 branches missed.">            if (subjIdx == null || crseIdx == null) {</span>
+<span class="fc" id="L396">                return new ArrayList&lt;&gt;(uniqueNames);</span>
             }
             String line;
-<span class="fc bfc" id="L318" title="All 2 branches covered.">            while ((line = br.readLine()) != null) {</span>
-<span class="fc bfc" id="L319" title="All 2 branches covered.">                if (line.isBlank()) continue;</span>
-<span class="fc" id="L320">                String[] parts = parseCsvLine(line);</span>
-<span class="pc bpc" id="L321" title="1 of 2 branches missed.">                if (parts.length &lt;= Math.max(subjIdx, crseIdx)) continue;</span>
-<span class="fc" id="L322">                String subj = parts[subjIdx].trim();</span>
-<span class="fc" id="L323">                String crse = parts[crseIdx].trim();</span>
-<span class="fc bfc" id="L324" title="All 4 branches covered.">                if (!subj.isEmpty() &amp;&amp; !crse.isEmpty()) {</span>
-<span class="fc" id="L325">                    uniqueNames.add(subj + crse);</span>
+<span class="fc bfc" id="L399" title="All 2 branches covered.">            while ((line = br.readLine()) != null) {</span>
+<span class="fc bfc" id="L400" title="All 2 branches covered.">                if (line.isBlank()) continue;</span>
+<span class="fc" id="L401">                String[] parts = parseCsvLine(line);</span>
+<span class="pc bpc" id="L402" title="1 of 2 branches missed.">                if (parts.length &lt;= Math.max(subjIdx, crseIdx)) continue;</span>
+<span class="fc" id="L403">                String subj = parts[subjIdx].trim();</span>
+<span class="fc" id="L404">                String crse = parts[crseIdx].trim();</span>
+<span class="fc bfc" id="L405" title="All 4 branches covered.">                if (!subj.isEmpty() &amp;&amp; !crse.isEmpty()) {</span>
+<span class="fc" id="L406">                    uniqueNames.add(subj + crse);</span>
                 }
-<span class="fc" id="L327">            }</span>
-<span class="pc bpc" id="L328" title="2 of 4 branches missed.">        }</span>
-<span class="fc" id="L329">        return new ArrayList&lt;&gt;(uniqueNames);</span>
+<span class="fc" id="L408">            }</span>
+<span class="pc bpc" id="L409" title="2 of 4 branches missed.">        }</span>
+<span class="fc" id="L410">        return new ArrayList&lt;&gt;(uniqueNames);</span>
     }
 
     private static Map&lt;String, Integer&gt; indexHeaders(String[] headers) {
-<span class="fc" id="L333">        Map&lt;String, Integer&gt; indexes = new HashMap&lt;&gt;();</span>
-<span class="fc bfc" id="L334" title="All 2 branches covered.">        for (int i = 0; i &lt; headers.length; i++) {</span>
-<span class="fc" id="L335">            String header = headers[i].trim();</span>
-<span class="fc bfc" id="L336" title="All 2 branches covered.">            if (i == 0) {</span>
-<span class="fc" id="L337">                header = header.replaceFirst(&quot;^﻿&quot;, &quot;&quot;);</span>
+<span class="fc" id="L414">        Map&lt;String, Integer&gt; indexes = new HashMap&lt;&gt;();</span>
+<span class="fc bfc" id="L415" title="All 2 branches covered.">        for (int i = 0; i &lt; headers.length; i++) {</span>
+<span class="fc" id="L416">            String header = headers[i].trim();</span>
+<span class="fc bfc" id="L417" title="All 2 branches covered.">            if (i == 0) {</span>
+<span class="fc" id="L418">                header = header.replaceFirst(&quot;^﻿&quot;, &quot;&quot;);</span>
             }
-<span class="fc" id="L339">            indexes.put(header.toUpperCase(Locale.ROOT), i);</span>
+<span class="fc" id="L420">            indexes.put(header.toUpperCase(Locale.ROOT), i);</span>
         }
-<span class="fc" id="L341">        return indexes;</span>
+<span class="fc" id="L422">        return indexes;</span>
     }
 
     private static int requiredColumn(Map&lt;String, Integer&gt; headers, String name) throws IOException {
-<span class="fc" id="L345">        Integer index = headers.get(name);</span>
-<span class="fc bfc" id="L346" title="All 2 branches covered.">        if (index == null) {</span>
-<span class="fc" id="L347">            throw new IOException(&quot;Course snapshot is missing required column: &quot; + name);</span>
+<span class="fc" id="L426">        Integer index = headers.get(name);</span>
+<span class="fc bfc" id="L427" title="All 2 branches covered.">        if (index == null) {</span>
+<span class="fc" id="L428">            throw new IOException(&quot;Course snapshot is missing required column: &quot; + name);</span>
         }
-<span class="fc" id="L349">        return index;</span>
+<span class="fc" id="L430">        return index;</span>
     }
 
     private static int parseInteger(String value, Path csvFile, int lineNumber) throws IOException {
         try {
-<span class="fc" id="L354">            return Integer.parseInt(value.trim());</span>
-<span class="fc" id="L355">        } catch (NumberFormatException exception) {</span>
-<span class="fc" id="L356">            throw new IOException(&quot;Invalid integer in &quot; + csvFile + &quot; at line &quot; + lineNumber, exception);</span>
+<span class="fc" id="L435">            return Integer.parseInt(value.trim());</span>
+<span class="fc" id="L436">        } catch (NumberFormatException exception) {</span>
+<span class="fc" id="L437">            throw new IOException(&quot;Invalid integer in &quot; + csvFile + &quot; at line &quot; + lineNumber, exception);</span>
         }
     }
 
     private static String[] parseCsvLine(String line) throws IOException {
-<span class="fc" id="L361">        List&lt;String&gt; fields = new ArrayList&lt;&gt;();</span>
-<span class="fc" id="L362">        StringBuilder field = new StringBuilder();</span>
-<span class="fc" id="L363">        boolean inQuotes = false;</span>
-<span class="fc bfc" id="L364" title="All 2 branches covered.">        for (int i = 0; i &lt; line.length(); i++) {</span>
-<span class="fc" id="L365">            char character = line.charAt(i);</span>
-<span class="fc bfc" id="L366" title="All 2 branches covered.">            if (character == '&quot;') {</span>
-<span class="pc bpc" id="L367" title="1 of 6 branches missed.">                if (inQuotes &amp;&amp; i + 1 &lt; line.length() &amp;&amp; line.charAt(i + 1) == '&quot;') {</span>
-<span class="nc" id="L368">                    field.append('&quot;');</span>
-<span class="nc" id="L369">                    i++;</span>
+<span class="fc" id="L442">        List&lt;String&gt; fields = new ArrayList&lt;&gt;();</span>
+<span class="fc" id="L443">        StringBuilder field = new StringBuilder();</span>
+<span class="fc" id="L444">        boolean inQuotes = false;</span>
+<span class="fc bfc" id="L445" title="All 2 branches covered.">        for (int i = 0; i &lt; line.length(); i++) {</span>
+<span class="fc" id="L446">            char character = line.charAt(i);</span>
+<span class="fc bfc" id="L447" title="All 2 branches covered.">            if (character == '&quot;') {</span>
+<span class="pc bpc" id="L448" title="1 of 6 branches missed.">                if (inQuotes &amp;&amp; i + 1 &lt; line.length() &amp;&amp; line.charAt(i + 1) == '&quot;') {</span>
+<span class="nc" id="L449">                    field.append('&quot;');</span>
+<span class="nc" id="L450">                    i++;</span>
                 } else {
-<span class="fc bfc" id="L371" title="All 2 branches covered.">                    inQuotes = !inQuotes;</span>
+<span class="fc bfc" id="L452" title="All 2 branches covered.">                    inQuotes = !inQuotes;</span>
                 }
-<span class="fc bfc" id="L373" title="All 4 branches covered.">            } else if (character == ',' &amp;&amp; !inQuotes) {</span>
-<span class="fc" id="L374">                fields.add(field.toString());</span>
-<span class="fc" id="L375">                field.setLength(0);</span>
+<span class="fc bfc" id="L454" title="All 4 branches covered.">            } else if (character == ',' &amp;&amp; !inQuotes) {</span>
+<span class="fc" id="L455">                fields.add(field.toString());</span>
+<span class="fc" id="L456">                field.setLength(0);</span>
             } else {
-<span class="fc" id="L377">                field.append(character);</span>
+<span class="fc" id="L458">                field.append(character);</span>
             }
         }
-<span class="fc bfc" id="L380" title="All 2 branches covered.">        if (inQuotes) {</span>
-<span class="fc" id="L381">            throw new IOException(&quot;Unterminated quoted field in CSV line&quot;);</span>
+<span class="fc bfc" id="L461" title="All 2 branches covered.">        if (inQuotes) {</span>
+<span class="fc" id="L462">            throw new IOException(&quot;Unterminated quoted field in CSV line&quot;);</span>
         }
-<span class="fc" id="L383">        fields.add(field.toString());</span>
-<span class="fc" id="L384">        return fields.toArray(new String[0]);</span>
+<span class="fc" id="L464">        fields.add(field.toString());</span>
+<span class="fc" id="L465">        return fields.toArray(new String[0]);</span>
     }
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>

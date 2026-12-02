@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="en"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EnrollmentProjector.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">project</a> &gt; <a href="index.source.html" class="el_package">edu.odu.cs.cs350</a> &gt; <span class="el_source">EnrollmentProjector.java</span></div><h1>EnrollmentProjector.java</h1><pre class="source lang-java linenums">package edu.odu.cs.cs350;
+
+import java.util.NavigableMap;
+
+/**
+ * Projects deadline enrollment from a historical registration curve.
+ * Adapts Pratham Talati's ratio/interpolation calculation from commit 98a3a8c.
+ */
+public final class EnrollmentProjector {
+    private EnrollmentProjector() { }
+
+    /**
+     * Applies historical remaining growth to current enrollment.
+     * Times are normalized to preregistration = 0 and add deadline = 1.
+     * Historical observations are linearly interpolated; outside their range,
+     * the nearest endpoint is used, matching the earlier team implementation.
+     * The estimate is rounded to the nearest whole student. At/after the
+     * current deadline the observed enrollment is returned unchanged.
+     * @param currentEnrollment actual current enrollment
+     * @param currentProgress current normalized registration time
+     * @param historicalCurve normalized historical dates mapped to enrollment
+     * @return projected enrollment at the current add deadline
+     * @throws IllegalArgumentException if values are invalid or the historical baseline is zero
+     */
+    public static int project(int currentEnrollment, double currentProgress,
+            NavigableMap&lt;Double, Integer&gt; historicalCurve) {
+<span class="pc bpc" id="L27" title="2 of 6 branches missed.">        if (currentEnrollment &lt; 0 || !Double.isFinite(currentProgress) || currentProgress &lt; 0) {</span>
+<span class="fc" id="L28">            throw new IllegalArgumentException(&quot;Invalid current enrollment or registration progress&quot;);</span>
+        }
+<span class="fc bfc" id="L30" title="All 2 branches covered.">        if (currentProgress &gt;= 1) {</span>
+<span class="fc" id="L31">            return currentEnrollment;</span>
+        }
+<span class="fc bfc" id="L33" title="All 2 branches covered.">        if (historicalCurve.isEmpty() || historicalCurve.entrySet().stream()</span>
+<span class="pc bpc" id="L34" title="4 of 8 branches missed.">                .anyMatch(entry -&gt; !Double.isFinite(entry.getKey()) || entry.getKey() &lt; 0 || entry.getValue() &lt; 0)) {</span>
+<span class="fc" id="L35">            throw new IllegalArgumentException(&quot;Historical enrollment curve is empty or invalid&quot;);</span>
+        }
+<span class="fc" id="L37">        double baseline = interpolate(historicalCurve, currentProgress);</span>
+<span class="fc" id="L38">        double deadline = interpolate(historicalCurve, 1.0);</span>
+<span class="pc bpc" id="L39" title="1 of 4 branches missed.">        if (baseline &lt;= 0 || deadline &lt;= 0) {</span>
+<span class="fc" id="L40">            throw new IllegalArgumentException(&quot;Historical enrollment is zero; deadline estimate unavailable&quot;);</span>
+        }
+<span class="fc" id="L42">        double estimate = currentEnrollment * deadline / baseline;</span>
+<span class="pc bpc" id="L43" title="2 of 4 branches missed.">        if (!Double.isFinite(estimate) || estimate &gt; Integer.MAX_VALUE) {</span>
+<span class="nc" id="L44">            throw new IllegalArgumentException(&quot;Projected enrollment exceeds the supported range&quot;);</span>
+        }
+<span class="fc" id="L46">        return (int) Math.round(estimate);</span>
+    }
+
+    private static double interpolate(NavigableMap&lt;Double, Integer&gt; curve, double time) {
+<span class="fc" id="L50">        var before = curve.floorEntry(time);</span>
+<span class="fc" id="L51">        var after = curve.ceilingEntry(time);</span>
+<span class="fc bfc" id="L52" title="All 2 branches covered.">        if (before == null) { return curve.firstEntry().getValue(); }</span>
+<span class="fc bfc" id="L53" title="All 2 branches covered.">        if (after == null) { return curve.lastEntry().getValue(); }</span>
+<span class="fc bfc" id="L54" title="All 2 branches covered.">        if (before.getKey().equals(after.getKey())) { return before.getValue(); }</span>
+<span class="fc" id="L55">        double fraction = (time - before.getKey()) / (after.getKey() - before.getKey());</span>
+<span class="fc" id="L56">        return before.getValue() + fraction * (after.getValue() - before.getValue());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
