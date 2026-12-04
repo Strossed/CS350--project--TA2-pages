@@ -1,47 +1,32 @@
-<!DOCTYPE html>
-<html>
-	<head>
-	    <title>Project Reports</title>
-	    <meta http-equiv="content-type" content="text/html; charset=utf-8" />
-	    <link rel="stylesheet" type="text/css" href="projectReports.css"/>
-	    <script src="projectReports.js"></script>
-	</head>
-	<body>
-	    <h1>Course Projection System</h1>
-
-        <p>This system is a standalone Java application 
-		designed to automate predictions for course enrollment.</p>
-
-        <p>It will apply linear interpolation on historical and current 
-		enrollment data to predict student enrollment for upcoming semesters.</p>
-
-        <h2>Information</h2>
-		
-        <p>Current version: 0.0</p>
-        
-	    <h2>Detailed Reports</h2>
-		
-	    <div class="reportLinks">
-	   		<ul>
-	   		    <li>General:
-	   		        <ul>
-						<li><a href="https://github.com/ODU-CS350-F26/CS350--project--TA2">Project Repository</a></li>
-						<li><a href="https://trello.com/b/8VRjzLgv/cs-course-enrollment-projection-system">Project Trello</a></li>
-	   		        </ul>
-	   		    </li>
-	   			<li>Tests:
-	   			    <ul>
-	   			        <li><a href="test/index.html">Test Report</a></li>
-	   			        <li><a href="jacoco/index.html">JaCoCo Coverage Report</a></li>
-	   			    </ul>
-				</li>
-				<li>Documentation:
-				    <ul>
-				        <li><a href="javadoc/index.html">Javadoc</a></li>
-				    </ul>
-				</li>
-	   		</ul>
-	   	</div>
-	    
-	</body>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TA2 Course Enrollment Projection — Reports</title>
+  <style>
+    body { max-width: 56rem; margin: 3rem auto; padding: 0 1rem; font: 1rem/1.6 system-ui, sans-serif; color: #172033; }
+    a { color: #174ca4; } li { margin: .5rem 0; }
+    footer { margin-top: 2rem; color: #475569; }
+  </style>
+</head>
+<body>
+  <h1>Course Enrollment Projection System</h1>
+  <p>TA2's Java application reports current course enrollment, capacity, and deadline projections from semester snapshots.</p>
+  <nav aria-label="Project links">
+    <a href="https://github.com/ODU-CS350-F26/CS350--project--TA2">Private source repository</a> |
+    <a href="https://trello.com/b/8VRjzLgv/cs-course-enrollment-projection-system">Team Trello board</a>
+  </nav>
+  <h2>Reports</h2>
+  <ul>
+    <li><a href="status.html">Sprint 2 status, demonstration, and verification evidence</a></li>
+    <li><a href="javadoc/index.html">API documentation (Javadoc)</a></li>
+    <li><a href="test/index.html">JUnit test results</a></li>
+    <li><a href="jacoco/index.html">JaCoCo production-code coverage</a></li>
+  </ul>
+  <h2>Phase 4 review</h2>
+  <p>The source repository's <a href="https://github.com/ODU-CS350-F26/CS350--project--TA2/tree/phase4">phase4 tag</a> identifies the review submission. Main-branch pushes build and publish these reports using the course's self-hosted runner.</p>
+  <p>The status report distinguishes demonstrated sprint features from unfinished backlog work. Consult each generated report for its latest results.</p>
+  <footer>Source code remains in the private course repository. This separate public website contains project reports.</footer>
+</body>
 </html>
