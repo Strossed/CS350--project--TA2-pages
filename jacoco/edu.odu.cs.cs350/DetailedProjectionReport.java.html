@@ -3,12 +3,16 @@
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.util.WorkbookUtil;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
 /** Writes the course worksheets of a detailed enrollment report. */
@@ -25,12 +29,75 @@ public final class DetailedProjectionReport {
      * @throws IllegalArgumentException if the output would replace the input or courses are invalid
      */
     public static void writeSnapshot(Path snapshot, Path output) throws IOException {
-<span class="fc bfc" id="L28" title="All 2 branches covered.">        if (snapshot.toAbsolutePath().normalize().equals(output.toAbsolutePath().normalize())</span>
-<span class="pc bpc" id="L29" title="3 of 4 branches missed.">                || (Files.exists(output) &amp;&amp; Files.isSameFile(snapshot, output))) {</span>
-<span class="fc" id="L30">            throw new IllegalArgumentException(&quot;The workbook destination must differ from the snapshot&quot;);</span>
+<span class="fc" id="L32">        requireDifferentOutput(snapshot, output);</span>
+<span class="fc" id="L33">        write(output, SummaryProjection.loadCourses(snapshot));</span>
+<span class="fc" id="L34">    }</span>
+
+    /**
+     * Writes current-semester history below each current course's summary.
+     * Dates use native Excel date cells; enrollment values are numeric. Rows are
+     * chronological from preregistration through the inclusive cutoff. A course
+     * absent from an earlier snapshot has zero enrollment in that snapshot.
+     * All selected inputs are read before the output file is opened.
+     * @param directory current semester with dates.txt and at least two usable snapshots
+     * @param cutoff last snapshot date to include, or LocalDate.MAX for all snapshots
+     * @param output destination workbook, distinct from every semester input file
+     * @throws IOException if the calendar, snapshots, or destination cannot be read or written
+     * @throws IllegalArgumentException if the output would overwrite input or course names are invalid
+     */
+    public static void writeSemester(Path directory, LocalDate cutoff, Path output) throws IOException {
+<span class="fc" id="L49">        try (var inputs = Files.list(directory)) {</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">            for (Path input : inputs.filter(Files::isRegularFile).toList()) {</span>
+<span class="fc" id="L51">                requireDifferentOutput(input, output);</span>
+<span class="fc" id="L52">            }</span>
         }
-<span class="fc" id="L32">        write(output, SummaryProjection.loadCourses(snapshot));</span>
-<span class="fc" id="L33">    }</span>
+<span class="fc" id="L54">        SummaryProjection latest = SummaryProjection.forSemester(directory, cutoff);</span>
+<span class="fc" id="L55">        var courses = validatedCourses(SummaryProjection.loadCourses(latest.csvFilePath));</span>
+<span class="fc" id="L56">        LocalDate start = Files.readAllLines(directory.resolve(&quot;dates.txt&quot;)).stream()</span>
+<span class="pc bpc" id="L57" title="1 of 2 branches missed.">                .map(String::trim).filter(line -&gt; !line.isEmpty()).map(LocalDate::parse)</span>
+<span class="fc" id="L58">                .findFirst().orElseThrow();</span>
+<span class="fc" id="L59">        NavigableMap&lt;LocalDate, Map&lt;String, Integer&gt;&gt; history = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L60" title="All 2 branches covered.">        for (var snapshot : SummaryProjection.datedSnapshots(directory, start, cutoff).entrySet()) {</span>
+<span class="fc" id="L61">            Map&lt;String, Integer&gt; enrollments = new TreeMap&lt;&gt;();</span>
+<span class="fc bfc" id="L62" title="All 2 branches covered.">            for (Course course : SummaryProjection.loadCourses(snapshot.getValue())) {</span>
+<span class="fc" id="L63">                enrollments.put(course.getName(), course.getCurrentEnrollment());</span>
+<span class="fc" id="L64">            }</span>
+<span class="fc" id="L65">            history.put(snapshot.getKey(), enrollments);</span>
+<span class="fc" id="L66">        }</span>
+<span class="fc" id="L67">        try (var workbook = new XSSFWorkbook()) {</span>
+<span class="fc" id="L68">            var heading = headingStyle(workbook);</span>
+<span class="fc" id="L69">            var dateStyle = workbook.createCellStyle();</span>
+<span class="fc" id="L70">            dateStyle.setDataFormat(workbook.createDataFormat().getFormat(&quot;yyyy-mm-dd&quot;));</span>
+<span class="fc bfc" id="L71" title="All 2 branches covered.">            for (Course course : courses.values()) {</span>
+<span class="fc" id="L72">                addCourseSheet(workbook, course, heading);</span>
+<span class="fc" id="L73">                var sheet = workbook.getSheet(course.getName());</span>
+<span class="fc" id="L74">                var headers = sheet.createRow(3);</span>
+<span class="fc" id="L75">                headers.createCell(0).setCellValue(&quot;Snapshot date&quot;);</span>
+<span class="fc" id="L76">                headers.createCell(1).setCellValue(&quot;Enrollment&quot;);</span>
+<span class="fc" id="L77">                headers.getCell(0).setCellStyle(heading);</span>
+<span class="fc" id="L78">                headers.getCell(1).setCellStyle(heading);</span>
+<span class="fc" id="L79">                int rowNumber = 4;</span>
+<span class="fc bfc" id="L80" title="All 2 branches covered.">                for (var snapshot : history.entrySet()) {</span>
+<span class="fc" id="L81">                    var row = sheet.createRow(rowNumber++);</span>
+<span class="fc" id="L82">                    row.createCell(0).setCellValue(snapshot.getKey().atStartOfDay());</span>
+<span class="fc" id="L83">                    row.getCell(0).setCellStyle(dateStyle);</span>
+<span class="fc" id="L84">                    row.createCell(1).setCellValue(snapshot.getValue().getOrDefault(course.getName(), 0));</span>
+<span class="fc" id="L85">                }</span>
+<span class="fc" id="L86">                sheet.setAutoFilter(new CellRangeAddress(3, rowNumber - 1, 0, 1));</span>
+<span class="fc" id="L87">                sheet.createFreezePane(0, 4);</span>
+<span class="fc" id="L88">            }</span>
+<span class="fc" id="L89">            try (var destination = Files.newOutputStream(output)) {</span>
+<span class="fc" id="L90">                workbook.write(destination);</span>
+            }
+        }
+<span class="fc" id="L93">    }</span>
+
+    private static void requireDifferentOutput(Path input, Path output) throws IOException {
+<span class="fc bfc" id="L96" title="All 2 branches covered.">        if (input.toAbsolutePath().normalize().equals(output.toAbsolutePath().normalize())</span>
+<span class="pc bpc" id="L97" title="1 of 4 branches missed.">                || (Files.exists(output) &amp;&amp; Files.isSameFile(input, output))) {</span>
+<span class="fc" id="L98">            throw new IllegalArgumentException(&quot;The workbook destination must differ from semester input files&quot;);</span>
+        }
+<span class="fc" id="L100">    }</span>
 
     /**
      * Writes exactly one alphabetically ordered worksheet for each course.
@@ -43,58 +110,58 @@ public final class DetailedProjectionReport {
      * @throws IllegalArgumentException if the course list is empty or sheet names are invalid
      */
     public static void write(Path output, List&lt;Course&gt; courses) throws IOException {
-<span class="fc" id="L46">        var sortedCourses = validatedCourses(courses);</span>
-<span class="fc" id="L47">        try (var workbook = new XSSFWorkbook()) {</span>
-<span class="fc" id="L48">            var heading = headingStyle(workbook);</span>
-<span class="fc bfc" id="L49" title="All 2 branches covered.">            for (Course course : sortedCourses.values()) {</span>
-<span class="fc" id="L50">                addCourseSheet(workbook, course, heading);</span>
-<span class="fc" id="L51">            }</span>
-<span class="fc" id="L52">            try (var destination = Files.newOutputStream(output)) {</span>
-<span class="fc" id="L53">                workbook.write(destination);</span>
+<span class="fc" id="L113">        var sortedCourses = validatedCourses(courses);</span>
+<span class="fc" id="L114">        try (var workbook = new XSSFWorkbook()) {</span>
+<span class="fc" id="L115">            var heading = headingStyle(workbook);</span>
+<span class="fc bfc" id="L116" title="All 2 branches covered.">            for (Course course : sortedCourses.values()) {</span>
+<span class="fc" id="L117">                addCourseSheet(workbook, course, heading);</span>
+<span class="fc" id="L118">            }</span>
+<span class="fc" id="L119">            try (var destination = Files.newOutputStream(output)) {</span>
+<span class="fc" id="L120">                workbook.write(destination);</span>
             }
         }
-<span class="fc" id="L56">    }</span>
+<span class="fc" id="L123">    }</span>
 
     private static TreeMap&lt;String, Course&gt; validatedCourses(List&lt;Course&gt; courses) {
-<span class="fc bfc" id="L59" title="All 2 branches covered.">        if (courses.isEmpty()) {</span>
-<span class="fc" id="L60">            throw new IllegalArgumentException(&quot;No courses are available for the detailed report&quot;);</span>
+<span class="fc bfc" id="L126" title="All 2 branches covered.">        if (courses.isEmpty()) {</span>
+<span class="fc" id="L127">            throw new IllegalArgumentException(&quot;No courses are available for the detailed report&quot;);</span>
         }
-<span class="fc" id="L62">        var sortedCourses = new TreeMap&lt;String, Course&gt;();</span>
-<span class="fc" id="L63">        Set&lt;String&gt; sheetNames = new TreeSet&lt;&gt;(String.CASE_INSENSITIVE_ORDER);</span>
-<span class="fc bfc" id="L64" title="All 2 branches covered.">        for (Course course : courses) {</span>
-<span class="fc" id="L65">            String name = course.getName();</span>
-<span class="fc" id="L66">            WorkbookUtil.validateSheetName(name);</span>
-<span class="fc bfc" id="L67" title="All 2 branches covered.">            if (!sheetNames.add(name)) {</span>
-<span class="fc" id="L68">                throw new IllegalArgumentException(&quot;Duplicate course worksheet: &quot; + name);</span>
+<span class="fc" id="L129">        var sortedCourses = new TreeMap&lt;String, Course&gt;();</span>
+<span class="fc" id="L130">        Set&lt;String&gt; sheetNames = new TreeSet&lt;&gt;(String.CASE_INSENSITIVE_ORDER);</span>
+<span class="fc bfc" id="L131" title="All 2 branches covered.">        for (Course course : courses) {</span>
+<span class="fc" id="L132">            String name = course.getName();</span>
+<span class="fc" id="L133">            WorkbookUtil.validateSheetName(name);</span>
+<span class="fc bfc" id="L134" title="All 2 branches covered.">            if (!sheetNames.add(name)) {</span>
+<span class="fc" id="L135">                throw new IllegalArgumentException(&quot;Duplicate course worksheet: &quot; + name);</span>
             }
-<span class="fc" id="L70">            sortedCourses.put(name, course);</span>
-<span class="fc" id="L71">        }</span>
-<span class="fc" id="L72">        return sortedCourses;</span>
+<span class="fc" id="L137">            sortedCourses.put(name, course);</span>
+<span class="fc" id="L138">        }</span>
+<span class="fc" id="L139">        return sortedCourses;</span>
     }
 
     private static CellStyle headingStyle(XSSFWorkbook workbook) {
-<span class="fc" id="L76">        var font = workbook.createFont();</span>
-<span class="fc" id="L77">        font.setBold(true);</span>
-<span class="fc" id="L78">        var style = workbook.createCellStyle();</span>
-<span class="fc" id="L79">        style.setFont(font);</span>
-<span class="fc" id="L80">        return style;</span>
+<span class="fc" id="L143">        var font = workbook.createFont();</span>
+<span class="fc" id="L144">        font.setBold(true);</span>
+<span class="fc" id="L145">        var style = workbook.createCellStyle();</span>
+<span class="fc" id="L146">        style.setFont(font);</span>
+<span class="fc" id="L147">        return style;</span>
     }
 
     private static void addCourseSheet(XSSFWorkbook workbook, Course course, CellStyle heading) {
-<span class="fc" id="L84">        var sheet = workbook.createSheet(course.getName());</span>
-<span class="fc" id="L85">        var header = sheet.createRow(0);</span>
-<span class="fc" id="L86">        String[] columns = {&quot;Course&quot;, &quot;Current enrollment&quot;, &quot;Capacity&quot;};</span>
-<span class="fc bfc" id="L87" title="All 2 branches covered.">        for (int column = 0; column &lt; columns.length; column++) {</span>
-<span class="fc" id="L88">            var cell = header.createCell(column);</span>
-<span class="fc" id="L89">            cell.setCellValue(columns[column]);</span>
-<span class="fc" id="L90">            cell.setCellStyle(heading);</span>
-<span class="fc" id="L91">            sheet.setColumnWidth(column, 22 * 256);</span>
+<span class="fc" id="L151">        var sheet = workbook.createSheet(course.getName());</span>
+<span class="fc" id="L152">        var header = sheet.createRow(0);</span>
+<span class="fc" id="L153">        String[] columns = {&quot;Course&quot;, &quot;Current enrollment&quot;, &quot;Capacity&quot;};</span>
+<span class="fc bfc" id="L154" title="All 2 branches covered.">        for (int column = 0; column &lt; columns.length; column++) {</span>
+<span class="fc" id="L155">            var cell = header.createCell(column);</span>
+<span class="fc" id="L156">            cell.setCellValue(columns[column]);</span>
+<span class="fc" id="L157">            cell.setCellStyle(heading);</span>
+<span class="fc" id="L158">            sheet.setColumnWidth(column, 22 * 256);</span>
         }
-<span class="fc" id="L93">        var values = sheet.createRow(1);</span>
-<span class="fc" id="L94">        values.createCell(0).setCellValue(course.getName());</span>
-<span class="fc" id="L95">        values.createCell(1).setCellValue(course.getCurrentEnrollment());</span>
-<span class="fc" id="L96">        values.createCell(2).setCellValue(course.getCapacity());</span>
-<span class="fc" id="L97">        sheet.createFreezePane(0, 1);</span>
-<span class="fc" id="L98">    }</span>
+<span class="fc" id="L160">        var values = sheet.createRow(1);</span>
+<span class="fc" id="L161">        values.createCell(0).setCellValue(course.getName());</span>
+<span class="fc" id="L162">        values.createCell(1).setCellValue(course.getCurrentEnrollment());</span>
+<span class="fc" id="L163">        values.createCell(2).setCellValue(course.getCapacity());</span>
+<span class="fc" id="L164">        sheet.createFreezePane(0, 1);</span>
+<span class="fc" id="L165">    }</span>
 }
 </pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.13.202504020838</span></div></body></html>
